@@ -901,3 +901,22 @@
     padding-right: 0;
     border-right: none;
 }
+
+/*** Full-width layout on big screens (1400px and wider) ***/
+/* Backgrounds (header, hero, sections, footer) fill the whole screen;
+   text and menu stay centered at the same width as on a laptop. */
+@media (min-width: 1400px) {
+    .container-xxl {
+        max-width: 100%;
+    }
+
+    .navbar {
+        padding-left: max(3rem, calc((100% - 1320px) / 2)) !important;
+        padding-right: max(3rem, calc((100% - 1320px) / 2)) !important;
+    }
+
+    /* Booking section: keep the form a readable width */
+    .container-xxl > .row.g-0 > .col-md-6 > .p-5 {
+        max-width: 700px;
+    }
+}
