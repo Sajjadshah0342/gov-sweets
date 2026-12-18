@@ -4,9 +4,10 @@
 <head>
     <meta charset="utf-8">
 
-    <title>Best Pakistani Restaurant in Brooklyn | Gourmet Sweets & Restaurant | Halal Food & Desserts</title>
+    <title>Contact Us | Gourmet Sweets & Restaurant – 1107 Coney Island Ave, Brooklyn</title>
 
-    <meta name="description" content="Looking for the best Pakistani restaurant in Brooklyn? Gourmet Sweets & Restaurant offers halal food including Karahi, BBQ, biryani, and traditional sweets. Order online or visit us today!">
+    <meta name="description" content="Call (718) 421-4100 or message us on WhatsApp. Visit Gourmet Sweets & Restaurant at 1107 Coney Island Ave, Brooklyn, NY 11230.">
+    <link rel="canonical" href="https://gourmetsweetsrestaurants.com/contact.html">
 
     <meta name="keywords" content="Pakistani restaurant Brooklyn, halal food NYC, karahi near me, BBQ Brooklyn, biryani NYC, Pakistani sweets, gulab jamun, desi food Brooklyn">
 
@@ -14,7 +15,7 @@
     <meta name="robots" content="index, follow">
 
 
-    <meta property="og:image" content="https://www.gourmetsweetsrestaurants.com/img/hero.png">
+    <meta property="og:image" content="https://gourmetsweetsrestaurants.com/img/og-hero.jpg">
     <meta property="og:title" content="Gourmet Sweets & Restaurant">
     <meta property="og:description" content="Authentic Pakistani halal food in Brooklyn">
     <meta property="og:type" content="website">
@@ -39,17 +40,15 @@
     <link href="css/bootstrap.min.css" rel="stylesheet">
 
     <!-- Main CSS -->
-    <link href="css/style.css?v=20261218" rel="stylesheet">
+    <link href="css/style.css?v=20261218b" rel="stylesheet">
 
 
-    <!-- Google Maps -->
-    <script src="https://maps.googleapis.com/maps/api/js?key=YOUR_API_KEY&libraries=places"></script>
     <script type="application/ld+json">
 {
   "@context": "https://schema.org",
   "@type": "Restaurant",
   "name": "Gourmet Sweets & Restaurant",
-  "image": "https://www.gourmetsweetsrestaurants.com/img/hero.png",
+  "image": "https://gourmetsweetsrestaurants.com/img/og-hero.jpg",
   "address": {
     "@type": "PostalAddress",
     "addressLocality": "Brooklyn",
@@ -74,7 +73,7 @@
             <nav class="navbar navbar-expand-lg navbar-dark bg-dark px-4 px-lg-5 py-3 py-lg-0">
                 <a href="https://gourmetsweetsrestaurants.com/" class="navbar-brand p-0">
                     <!-- <h1 class="text-primary m-0"><i class="fa fa-utensils me-3"></i>Restoran</h1> -->
-                    <img src="img/logo.png" alt="Gourmet Sweets & restaurant brooklyn nyc">
+                    <img src="img/logo.webp" alt="Gourmet Sweets & restaurant brooklyn nyc">
                 </a>
                 <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse">
                     <span class="fa fa-bars"></span>
@@ -95,7 +94,7 @@
                         </div>
                         <a href="contact.html" class="nav-item nav-link active">Contact</a>
                     </div>
-                    <a href="" class="btn btn-primary py-2 px-4">Book A Table</a>
+                    <a href="booking.html" class="btn btn-primary py-2 px-4">Book A Table</a>
                 </div>
             </nav>
 
@@ -104,7 +103,7 @@
                     <h1 class="display-3 text-white mb-3 animated slideInDown">Contact Us</h1>
                     <nav aria-label="breadcrumb">
                         <ol class="breadcrumb justify-content-center text-uppercase">
-                            <li class="breadcrumb-item"><a href="#">Home</a></li>
+                            <li class="breadcrumb-item"><a href="index.html">Home</a></li>
                             <li class="breadcrumb-item"><a href="#">Pages</a></li>
                             <li class="breadcrumb-item text-white active" aria-current="page">Contact</li>
                         </ol>
@@ -120,7 +119,7 @@
             <div class="container">
                 <div class="text-center wow fadeInUp" data-wow-delay="0.1s">
                     <h5 class="section-title ff-secondary text-center text-primary fw-normal">Contact Us</h5>
-                    <h1 class="mb-5">Contact For Any Query</h1>
+                    <h2 class="h1 mb-5"></h2>
                 </div>
                 <div class="row g-4">
                     <div class="col-12">
@@ -131,11 +130,11 @@
                             </div>
                             <div class="col-md-4">
                                 <h5 class="section-title ff-secondary fw-normal text-start text-primary">General</h5>
-                                <p><i class="fa fa-envelope-open text-primary me-2"></i>info@gourmetsweetsrestaurants.com</p>
+                                <p><i class="fa fa-envelope-open text-primary me-2"></i><a href="mailto:info@gourmetsweetsrestaurants.com" style="color:inherit">info@gourmetsweetsrestaurants.com</a></p>
                             </div>
                             <div class="col-md-4">
                                 <h5 class="section-title ff-secondary fw-normal text-start text-primary">Technical</h5>
-                                <p><i class="fa fa-phone text-primary me-2"></i>(718) 421-4100</p>
+                                <p><i class="fa fa-phone text-primary me-2"></i><a href="tel:+17184214100" style="color:inherit">(718) 421-4100</a></p>
                             </div>
                         </div>
                     </div>
@@ -149,34 +148,41 @@
                     </div>
                     <div class="col-md-6">
                         <div class="wow fadeInUp" data-wow-delay="0.2s">
-                            <form>
+                            <form class="js-wa-form" data-wa-type="contact">
                                 <div class="row g-3">
                                     <div class="col-md-6">
                                         <div class="form-floating">
-                                            <input type="text" class="form-control" id="name" placeholder="Your Name">
-                                            <label for="name">Your Name</label>
+                                            <input type="text" class="form-control" id="ctName" name="name" placeholder="Your Name" required>
+                                            <label for="ctName">Your Name *</label>
                                         </div>
                                     </div>
                                     <div class="col-md-6">
                                         <div class="form-floating">
-                                            <input type="email" class="form-control" id="email" placeholder="Your Email">
-                                            <label for="email">Your Email</label>
+                                            <input type="tel" class="form-control" id="ctPhone" name="phone" placeholder="Phone Number" required>
+                                            <label for="ctPhone">Phone Number *</label>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="form-floating">
+                                            <input type="email" class="form-control" id="ctEmail" name="email" placeholder="Your Email">
+                                            <label for="ctEmail">Your Email (optional)</label>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="form-floating">
+                                            <input type="text" class="form-control" id="ctSubject" name="subject" placeholder="Subject">
+                                            <label for="ctSubject">Subject</label>
                                         </div>
                                     </div>
                                     <div class="col-12">
                                         <div class="form-floating">
-                                            <input type="text" class="form-control" id="subject" placeholder="Subject">
-                                            <label for="subject">Subject</label>
+                                            <textarea class="form-control" placeholder="Leave a message here" id="ctMessage" name="message" style="height: 150px" required></textarea>
+                                            <label for="ctMessage">Message *</label>
                                         </div>
                                     </div>
                                     <div class="col-12">
-                                        <div class="form-floating">
-                                            <textarea class="form-control" placeholder="Leave a message here" id="message" style="height: 150px"></textarea>
-                                            <label for="message">Message</label>
-                                        </div>
-                                    </div>
-                                    <div class="col-12">
-                                        <button class="btn btn-primary w-100 py-3" type="submit">Send Message</button>
+                                        <button class="btn btn-primary w-100 py-3" type="submit"><i class="fab fa-whatsapp me-2"></i>Send Message</button>
+                                        <p class="js-wa-status small text-muted mt-2 mb-0" role="status">Your message opens in WhatsApp so we can reply quickly.</p>
                                     </div>
                                 </div>
                             </form>
@@ -203,8 +209,8 @@
                     <div class="col-lg-3 col-md-6">
                         <h4 class="section-title ff-secondary text-start text-primary fw-normal mb-4">Contact</h4>
                         <p class="mb-2"><i class="fa fa-map-marker-alt me-3"></i>1107 Coney Island Ave, Brooklyn, NY 11230</p>
-                        <p class="mb-2"><i class="fa fa-phone-alt me-3"></i>(718) 421-4100</p>
-                        <p class="mb-2"><i class="fa fa-envelope me-3"></i>info@example.com</p>
+                        <p class="mb-2"><i class="fa fa-phone-alt me-3"></i><a href="tel:+17184214100" style="color:inherit">(718) 421-4100</a></p>
+                        <p class="mb-2"><i class="fa fa-envelope me-3"></i><a href="mailto:info@gourmetsweetsrestaurants.com" style="color:inherit">info@gourmetsweetsrestaurants.com</a></p>
                         <div class="d-flex pt-2">
                             <a class="btn btn-outline-light btn-social" href="https://twitter.com/gourmet786"><i class="fab fa-twitter"></i></a>
                             <a class="btn btn-outline-light btn-social" href="https://www.facebook.com/gourmet786/"><i class="fab fa-facebook-f"></i></a>
@@ -223,8 +229,8 @@
                         <h4 class="section-title ff-secondary text-start text-primary fw-normal mb-4">Newsletter</h4>
                         <p>Where every bite brings you closer to home. Gourmet Sweets & Restaurant in Brooklyn, New York.</p>
                         <div class="position-relative mx-auto" style="max-width: 400px;">
-                            <input class="form-control border-primary w-100 py-3 ps-4 pe-5" type="text" placeholder="Your email">
-                            <button type="button" class="btn btn-primary py-2 position-absolute top-0 end-0 mt-2 me-2">SignUp</button>
+                            <input class="form-control border-primary w-100 py-3 ps-4 pe-5 js-newsletter-email" type="email" placeholder="Your email" aria-label="Your email">
+                            <button type="button" class="btn btn-primary py-2 position-absolute top-0 end-0 mt-2 me-2 js-newsletter-btn">SignUp</button>
                         </div>
                     </div>
                 </div>
@@ -244,7 +250,7 @@
                                 <a href="https://gourmetsweetsrestaurants.com/">Home</a>
                                 <a href="https://gourmetsweetsrestaurants.com/cookies.html">Cookies</a>
                                 <a href="https://gourmetsweetsrestaurants.com/help.html">Help</a>
-                                <a href="https://gourmetsweetsrestaurants.com/faqs.html">FQAs</a>
+                                <a href="https://gourmetsweetsrestaurants.com/faqs.html">FAQs</a>
                             </div>
                         </div>
                     </div>
@@ -271,7 +277,7 @@
     <script src="lib/tempusdominus/js/tempusdominus-bootstrap-4.min.js"></script>
 
     <!-- Template Javascript -->
-    <script src="js/main.js"></script>
+    <script src="js/main.js?v=20261218b"></script>
 </body>
 
 </html>

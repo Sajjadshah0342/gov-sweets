@@ -273,7 +273,8 @@ function wsHandleInput(input) {
     document.getElementById("wsAddressBox").style.display = "block";
 
     setTimeout(() => {
-      if (window.google && document.getElementById("wsAddressInput")) {
+      // Address suggestions come from OpenStreetMap; set up only once
+      if (document.getElementById("wsAddressInput") && !document.getElementById("wsSuggestBox")) {
         initAddressAutocomplete();
       }
     }, 300);
@@ -412,15 +413,22 @@ function initAddressAutocomplete() {
 
   input.parentNode.appendChild(box);
 
-  input.addEventListener("input", async function () {
-    let query = input.value;
+  // Wait until the customer pauses typing (OpenStreetMap allows ~1 lookup per second)
+  let wsSuggestTimer = null;
+  input.addEventListener("input", function () {
+    clearTimeout(wsSuggestTimer);
+    wsSuggestTimer = setTimeout(wsLookupAddress, 700);
+  });
 
-    if (query.length < 3) {
+  async function wsLookupAddress() {
+    let query = input.value.trim();
+
+    if (query.length < 4) {
       box.innerHTML = "";
       return;
     }
 
-    let url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=5`;
+    let url = `https://nominatim.openstreetmap.org/search?format=json&countrycodes=us&q=${encodeURIComponent(query)}&limit=5`;
 
     try {
       let res = await fetch(url);
@@ -450,7 +458,99 @@ function initAddressAutocomplete() {
     } catch (e) {
       console.log("Address error", e);
     }
-  });
+  }
 }
 
 
+
+
+/* =========================
+   BOOKING & CONTACT FORMS → WHATSAPP
+   Any <form class="js-wa-form" data-wa-type="booking|contact">
+========================= */
+var WS_PHONE = "19174884497";
+
+function wsFormatDate(value) {
+  if (!value) return "";
+  var d = new Date(value + "T00:00:00");
+  return d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+}
+
+function wsFormatTime(value) {
+  if (!value) return "";
+  var parts = value.split(":");
+  var h = parseInt(parts[0], 10);
+  var suffix = h >= 12 ? "PM" : "AM";
+  h = h % 12 || 12;
+  return h + ":" + parts[1] + " " + suffix;
+}
+
+document.addEventListener("DOMContentLoaded", function () {
+  // Date fields: no past dates
+  var today = new Date();
+  var iso = today.getFullYear() + "-" +
+    String(today.getMonth() + 1).padStart(2, "0") + "-" +
+    String(today.getDate()).padStart(2, "0");
+  document.querySelectorAll(".js-min-today").forEach(function (el) { el.min = iso; });
+});
+
+document.addEventListener("submit", function (e) {
+  var form = e.target.closest ? e.target.closest(".js-wa-form") : null;
+  if (!form) return;
+  e.preventDefault();
+  if (!form.reportValidity()) return;
+
+  var d = {};
+  new FormData(form).forEach(function (v, k) { d[k] = String(v).trim(); });
+
+  var lines;
+  if (form.dataset.waType === "booking") {
+    lines = [
+      "📅 Table Booking Request",
+      "Name: " + d.name,
+      "Phone: " + d.phone,
+      "Date: " + wsFormatDate(d.date),
+      "Time: " + wsFormatTime(d.time),
+      "People: " + d.people
+    ];
+    if (d.email) lines.push("Email: " + d.email);
+    if (d.message) lines.push("Special request: " + d.message);
+    lines.push("", "Please confirm my booking.");
+  } else {
+    lines = [
+      "✉️ Message from website",
+      "Name: " + d.name,
+      "Phone: " + d.phone
+    ];
+    if (d.email) lines.push("Email: " + d.email);
+    if (d.subject) lines.push("Subject: " + d.subject);
+    lines.push("", d.message);
+  }
+
+  window.open("https://wa.me/" + WS_PHONE + "?text=" + encodeURIComponent(lines.join("\n")), "_blank");
+
+  var status = form.querySelector(".js-wa-status");
+  if (status) {
+    status.textContent = "✅ WhatsApp opened — press Send there to finish. Didn't open? Call us at (718) 421-4100.";
+  }
+});
+
+/* =========================
+   NEWSLETTER SIGN-UP → WHATSAPP
+========================= */
+document.addEventListener("click", function (e) {
+  var btn = e.target.closest ? e.target.closest(".js-newsletter-btn") : null;
+  if (!btn) return;
+  var input = btn.parentNode.querySelector(".js-newsletter-email");
+  if (!input) return;
+  var email = input.value.trim();
+  if (!email || !input.checkValidity()) {
+    input.reportValidity();
+    input.focus();
+    return;
+  }
+  var text = "📰 Newsletter sign-up\nPlease add me to your offers & deals list.\nEmail: " + email;
+  window.open("https://wa.me/" + WS_PHONE + "?text=" + encodeURIComponent(text), "_blank");
+  input.value = "";
+  input.placeholder = "Thanks! Press Send in WhatsApp ✓";
+});

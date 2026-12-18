@@ -359,7 +359,7 @@
 
 /*** Hero Header ***/
 .hero-header {
-    background: linear-gradient(rgba(15, 23, 43, .9), rgba(15, 23, 43, .9)), url(../img/bg-hero.jpg);
+    background: linear-gradient(rgba(15, 23, 43, .9), rgba(15, 23, 43, .9)), url(../img/bg-hero.webp);
     background-position: center center;
     background-repeat: no-repeat;
     background-size: cover;
@@ -444,7 +444,7 @@
     position: relative;
     height: 100%;
     min-height: 500px;
-    background: linear-gradient(rgba(15, 23, 43, .1), rgba(15, 23, 43, .1)), url(../img/qaiser-choudhry.png);
+    background: linear-gradient(rgba(15, 23, 43, .1), rgba(15, 23, 43, .1)), url(../img/qaiser-choudhry.webp);
     background-position: center center;
     background-repeat: no-repeat;
     background-size: cover;
@@ -517,7 +517,7 @@
     max-width: 260px;
 }
 
-.experience-box h1{
+.experience-box :is(h1,h2){
     font-size: 42px;
     font-weight: 700;
     margin-bottom: 5px;
@@ -553,7 +553,7 @@
    Typography
 ======================================== */
 
-.luxury-ceo-card h1,
+.luxury-ceo-card :is(h1,h2),
 .luxury-ceo-card h2,
 .luxury-ceo-card h3,
 .luxury-ceo-card h4,
@@ -608,7 +608,7 @@
         max-width: 210px;
     }
 
-    .experience-box h1{
+    .experience-box :is(h1,h2){
         font-size: 28px;
     }
 
@@ -621,7 +621,7 @@
         margin-right: 12px;
     }
 
-    .luxury-ceo-card h1{
+    .luxury-ceo-card :is(h1,h2){
         font-size: 2rem;
     }
 
@@ -647,7 +647,7 @@
         padding: 25px 20px;
     }
 
-    .luxury-ceo-card h1{
+    .luxury-ceo-card :is(h1,h2){
         font-size: 1.7rem;
     }
 
