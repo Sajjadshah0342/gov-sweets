@@ -554,3 +554,44 @@ document.addEventListener("click", function (e) {
   input.value = "";
   input.placeholder = "Thanks! Press Send in WhatsApp ✓";
 });
+
+/* =========================
+   BOOKING TIMES: 10 AM – 10 PM, no past times today
+========================= */
+function wsUpdateTimeSlots(form) {
+  var dateEl = form.querySelector('input[name="date"]');
+  var timeEl = form.querySelector(".js-time-slots");
+  if (!dateEl || !timeEl) return;
+
+  var now = new Date();
+  var todayIso = now.getFullYear() + "-" +
+    String(now.getMonth() + 1).padStart(2, "0") + "-" +
+    String(now.getDate()).padStart(2, "0");
+  var isToday = dateEl.value === todayIso;
+  var earliest = now.getHours() * 60 + now.getMinutes() + 30; // 30 min notice
+
+  var available = 0;
+  Array.prototype.forEach.call(timeEl.options, function (opt) {
+    if (!opt.value) return;
+    var p = opt.value.split(":");
+    var mins = parseInt(p[0], 10) * 60 + parseInt(p[1], 10);
+    opt.disabled = isToday && mins < earliest;
+    if (!opt.disabled) available++;
+  });
+
+  if (timeEl.selectedOptions[0] && timeEl.selectedOptions[0].disabled && timeEl.value) {
+    timeEl.value = "";
+  }
+
+  var status = form.querySelector(".js-wa-status");
+  if (status && isToday && available === 0) {
+    status.textContent = "⚠️ No more tables today — please choose another date.";
+  }
+}
+
+document.addEventListener("change", function (e) {
+  if (e.target && e.target.name === "date") {
+    var form = e.target.closest(".js-wa-form");
+    if (form) wsUpdateTimeSlots(form);
+  }
+});
