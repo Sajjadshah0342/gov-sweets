@@ -736,3 +736,99 @@ document.addEventListener("keydown", function (e) {
       (e.key === "Delete" && el.selectionStart < 3)) e.preventDefault();
 });
 
+
+/* =========================
+   RAMADAN & EID PRE-ORDER (ramadan.html) → WHATSAPP
+========================= */
+(function () {
+  var form = document.querySelector(".js-ramadan-form");
+  if (!form) return;
+  var items = Array.prototype.slice.call(form.querySelectorAll(".rmd-item"));
+  var list = form.querySelector(".rmd-list");
+  var totalEl = form.querySelector(".rmd-total-val");
+  var status = form.querySelector(".js-rmd-status");
+  var addrBox = form.querySelector(".rmd-address");
+  var addr = form.querySelector("#rmAddress");
+
+  function money(n) { return "$" + n.toFixed(2); }
+  function qtyOf(it) {
+    var v = parseFloat(it.querySelector("input").value);
+    return isNaN(v) || v < 0 ? 0 : Math.min(v, 500);
+  }
+  function fmtQty(q) { return (Math.round(q * 2) / 2).toString(); }
+  function unitFor(u, q) { return q === 1 ? ({ pcs: "pc", plates: "plate", trays: "tray" }[u] || u) : u; }
+
+  function chosen() {
+    return items.filter(function (it) { return qtyOf(it) > 0; }).map(function (it) {
+      var q = qtyOf(it), p = parseFloat(it.dataset.price) || 0;
+      return { name: it.dataset.name, unit: it.dataset.unit, qty: q, price: p, sub: p * q };
+    });
+  }
+
+  function refresh() {
+    var c = chosen(), total = 0;
+    list.innerHTML = "";
+    if (!c.length) {
+      list.innerHTML = '<li class="text-muted">No items yet. Use + to add items.</li>';
+    }
+    c.forEach(function (x) {
+      total += x.sub;
+      var li = document.createElement("li");
+      li.innerHTML = "<span></span><span></span>";
+      li.firstChild.textContent = fmtQty(x.qty) + " " + unitFor(x.unit, x.qty) + " · " + x.name;
+      li.lastChild.textContent = x.price ? money(x.sub) : "price on WhatsApp";
+      list.appendChild(li);
+    });
+    totalEl.textContent = money(total);
+    items.forEach(function (it) { it.classList.toggle("is-picked", qtyOf(it) > 0); });
+  }
+
+  form.addEventListener("click", function (e) {
+    var b = e.target.closest(".rmd-plus, .rmd-minus");
+    if (!b) return;
+    var inp = b.parentNode.querySelector("input");
+    var step = parseFloat(inp.step) || 1;
+    var v = (parseFloat(inp.value) || 0) + (b.classList.contains("rmd-plus") ? step : -step);
+    inp.value = fmtQty(Math.max(0, Math.min(500, v)));
+    refresh();
+  });
+  form.addEventListener("input", function (e) {
+    if (e.target.closest(".rmd-item")) refresh();
+  });
+  form.addEventListener("change", function (e) {
+    if (e.target.name === "method") {
+      var del = e.target.value === "Delivery";
+      addrBox.hidden = !del;
+      addr.required = del;
+    }
+  });
+
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var c = chosen();
+    if (!c.length) {
+      status.textContent = "Please add at least one item with the + button.";
+      status.className = "js-rmd-status small mt-2 mb-0 text-danger";
+      items[0].scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+    if (!form.reportValidity()) return;
+    var d = {};
+    new FormData(form).forEach(function (v, k) { d[k] = String(v).trim(); });
+    var total = 0, lines = ["🌙 Ramadan & Eid Pre-order", ""];
+    c.forEach(function (x) {
+      total += x.sub;
+      lines.push("• " + x.name + " — " + fmtQty(x.qty) + " " + unitFor(x.unit, x.qty) + (x.price ? " (" + money(x.sub) + ")" : " (price to confirm)"));
+    });
+    lines.push("", "Estimated total: " + money(total) + (c.some(function (x) { return !x.price; }) ? " + items to confirm" : ""));
+    lines.push("", "Name: " + d.name, "Phone: " + d.phone, "Needed on: " + wsFormatDate(d.date), "Time: " + d.time, "Pickup or delivery: " + d.method);
+    if (d.method === "Delivery") lines.push("Address: " + d.address);
+    if (d.notes) lines.push("Notes: " + d.notes);
+    lines.push("", "Please confirm my order and the final price.");
+    window.open("https://wa.me/" + WS_PHONE + "?text=" + encodeURIComponent(lines.join("\n")), "_blank");
+    status.className = "js-rmd-status small mt-2 mb-0 text-success";
+    status.textContent = "✅ WhatsApp opened — press Send there to finish. Didn't open? Call us at (718) 421-4100.";
+  });
+
+  refresh();
+})();
