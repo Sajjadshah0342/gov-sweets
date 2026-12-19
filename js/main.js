@@ -288,7 +288,7 @@ var WS_STEPS = {
   },
   phone: {
     say: function () { return "Your phone number, so we can confirm the order:"; },
-    input: { type: "tel", placeholder: "e.g. (718) 421-4100", phone: true, autocomplete: "tel" }
+    input: { type: "tel", placeholder: "+1 000-000-0000", phone: true, autocomplete: "tel-national" }
   },
   address: {
     say: function () { return "Your delivery address:"; },
@@ -366,7 +366,7 @@ function wsRender() {
     if (cfg.type === "number") { input.min = 10; input.max = 500; input.step = 1; input.inputMode = "numeric"; }
     else { input.removeAttribute("min"); input.removeAttribute("max"); input.removeAttribute("step"); input.inputMode = cfg.type === "tel" ? "tel" : "text"; }
     var prefill = { name: ws.order.name, phone: ws.order.phone, address: ws.order.address, note: ws.order.note };
-    input.value = prefill[ws.step] || "";
+    input.value = prefill[ws.step] || (cfg.phone ? "+1 " : "");
     document.getElementById("wsInputSkip").style.display = cfg.skip ? "block" : "none";
     setTimeout(function () { input.focus(); }, 50);
   }
@@ -449,6 +449,7 @@ function wsSubmitInput(skipped) {
   var val = skipped ? "" : input.value.trim().replace(/\s+/g, " ");
 
   if (!skipped) {
+    if (cfg.phone && val === "+1") val = "";
     if (!val) { err.innerText = "Please type an answer" + (cfg.skip ? " or press Skip." : "."); return; }
     if (cfg.min && val.length < cfg.min) { err.innerText = "That looks too short."; return; }
     if (val.length > 200) { err.innerText = "Please keep it under 200 characters."; return; }
@@ -458,8 +459,7 @@ function wsSubmitInput(skipped) {
       val = String(n);
     }
     if (cfg.phone) {
-      var digits = val.replace(/\D/g, "");
-      if (digits.length < 10 || digits.length > 15) { err.innerText = "Please enter a valid phone number (at least 10 digits)."; return; }
+      if (!wsPhoneValid(val)) { err.innerText = "Please enter a 10-digit US number: +1 000-000-0000"; return; }
     }
   }
 
@@ -679,3 +679,60 @@ document.addEventListener("change", function (e) {
     if (form) wsUpdateTimeSlots(form);
   }
 });
+
+/* =========================
+   US PHONE FIELDS: "+1 " always shown, typed as 000-000-0000
+   Works on every <input type="tel"> (booking, contact, chat)
+========================= */
+function wsPhoneFormat(value) {
+  var v = String(value || "");
+  var digits = v.replace(/\D/g, "");
+  if (/^\s*\+?1/.test(v) && v.replace(/\s/g, "").indexOf("+1") === 0) digits = digits.slice(1);
+  else if (digits.length === 11 && digits.charAt(0) === "1") digits = digits.slice(1);
+  digits = digits.slice(0, 10);
+  var out = "+1 " + digits.slice(0, 3);
+  if (digits.length > 3) out += "-" + digits.slice(3, 6);
+  if (digits.length > 6) out += "-" + digits.slice(6);
+  return out;
+}
+
+function wsPhoneValid(value) {
+  return /^\+1 \d{3}-\d{3}-\d{4}$/.test(value);
+}
+
+function wsPhoneCheck(el) {
+  var empty = el.value === "+1 " || el.value === "";
+  el.setCustomValidity(empty || wsPhoneValid(el.value) ? "" : "Please enter a 10-digit US number: +1 000-000-0000");
+}
+
+document.addEventListener("input", function (e) {
+  var el = e.target;
+  if (!el.matches || !el.matches('input[type="tel"]')) return;
+  el.value = wsPhoneFormat(el.value);
+  el.setSelectionRange(el.value.length, el.value.length);
+  wsPhoneCheck(el);
+});
+
+document.addEventListener("focusin", function (e) {
+  var el = e.target;
+  if (!el.matches || !el.matches('input[type="tel"]')) return;
+  if (!el.value) el.value = "+1 ";
+  setTimeout(function () { el.setSelectionRange(el.value.length, el.value.length); }, 0);
+});
+
+document.addEventListener("focusout", function (e) {
+  var el = e.target;
+  if (!el.matches || !el.matches('input[type="tel"]')) return;
+  // Leave the field empty if nothing was typed, so "required" still catches it
+  if (el.value.trim() === "+1" && el.form && el.form.id !== "wsInputBox") el.value = "";
+  wsPhoneCheck(el);
+});
+
+// Stop the "+1 " from being deleted with Backspace
+document.addEventListener("keydown", function (e) {
+  var el = e.target;
+  if (!el.matches || !el.matches('input[type="tel"]')) return;
+  if ((e.key === "Backspace" && el.selectionStart <= 3 && el.selectionEnd <= 3) ||
+      (e.key === "Delete" && el.selectionStart < 3)) e.preventDefault();
+});
+
