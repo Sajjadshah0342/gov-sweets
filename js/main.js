@@ -117,352 +117,436 @@
     
 })(jQuery);
 
-/* whatsapp chat widget code */
-let wsStarted = false;
-let wsStep = 0;
-let wsIsCustom = false;
+/* =========================
+   ORDER CHAT WIDGET (all pages)
+   Builds its own markup, keeps the order while the visitor moves
+   between pages (sessionStorage), and sends the final order to WhatsApp.
+========================= */
+var WS_MENU = {
+  Sweets: ["Gulab Jamun","Barfi","Ras Gula","Jalebi","Kheer","Gajar Halwa",
+    "Moti Chor Lado","Kalakand","Mixed Sweets","Soan Papdi","Cham Cham",
+    "Besan Ladoo","Milk Cake","Coconut Barfi","Imarti"],
+  Food: ["Chicken Karai","Goat Karai","Beef Karai","Chicken Tandoori Leg",
+    "Chicken Chapli Kabab","Shami Kabab","Lamb Chops 3pc","Chicken Kabab",
+    "Chicken Biryani","Beef Biryani","Mutton Biryani","Chicken Fried Rice",
+    "Beef Burger","Chicken Burger","Naan","Roti","Paratha","Fish Fry","Haleem"]
+};
+var WS_OTHER = "Something else ✏️";
+var WS_KEY = "wsChatState";
 
-let wsOrder = {
-  category: "",
-  item: "",
-  quantity: "",
-  address: ""
+var ws = null;        // current state
+var wsHistory = [];   // snapshots for the Back button
+
+function wsNewState() {
+  return { step: "category", msgs: [], cart: [], pending: {}, order: {}, sent: false };
+}
+
+function wsSave() {
+  try { sessionStorage.setItem(WS_KEY, JSON.stringify({ ws: ws, hist: wsHistory })); } catch (e) {}
+}
+
+function wsLoad() {
+  try {
+    var saved = JSON.parse(sessionStorage.getItem(WS_KEY));
+    if (saved && saved.ws && saved.ws.step) { ws = saved.ws; wsHistory = saved.hist || []; return true; }
+  } catch (e) {}
+  return false;
+}
+
+/* ---------- markup ---------- */
+function wsBuildWidget() {
+  if (document.getElementById("wsChatWidget")) return;
+
+  var btn = document.createElement("div");
+  btn.className = "ws-toggle-btn";
+  btn.setAttribute("role", "button");
+  btn.setAttribute("aria-label", "Order on WhatsApp");
+  btn.innerHTML = '<i class="fab fa-whatsapp"></i>';
+  btn.onclick = wsToggleChat;
+
+  var w = document.createElement("div");
+  w.className = "ws-chat-widget";
+  w.id = "wsChatWidget";
+  w.innerHTML =
+    '<div class="ws-header">' +
+      '<button type="button" class="ws-hbtn" id="wsBackBtn" title="Back" aria-label="Back">&#8592;</button>' +
+      '<span class="ws-title">Gourmet Sweets &amp; Restaurant</span>' +
+      '<button type="button" class="ws-hbtn" title="Start over" aria-label="Start over" onclick="wsRestart()">&#8635;</button>' +
+      '<button type="button" class="ws-hbtn" title="Close" aria-label="Close" onclick="wsToggleChat()">&#10005;</button>' +
+    '</div>' +
+    '<div id="wsChatBox" aria-live="polite"></div>' +
+    '<div id="wsOptions"></div>' +
+    '<form id="wsInputBox" autocomplete="off" novalidate>' +
+      '<div class="ws-input-wrap"><input id="wsInput"><div id="wsSuggestBox"></div></div>' +
+      '<div class="ws-input-row">' +
+        '<button type="submit" class="ws-btn" id="wsInputSubmit">Next</button>' +
+        '<button type="button" class="ws-btn ws-btn-light" id="wsInputSkip">Skip</button>' +
+      '</div>' +
+      '<div class="ws-error" id="wsInputError"></div>' +
+    '</form>';
+
+  document.body.appendChild(btn);
+  document.body.appendChild(w);
+
+  document.getElementById("wsBackBtn").onclick = wsGoBack;
+  document.getElementById("wsInputBox").onsubmit = function (e) { e.preventDefault(); wsSubmitInput(); };
+  document.getElementById("wsInputSkip").onclick = function () { wsSubmitInput(true); };
+  wsInitAddressSuggest();
+}
+
+/* ---------- open / close ---------- */
+function wsToggleChat() {
+  wsBuildWidget();
+  var widget = document.getElementById("wsChatWidget");
+  var open = widget.style.display !== "block";
+  widget.style.display = open ? "block" : "none";
+  document.body.classList.toggle("ws-open", open);
+  if (open) {
+    if (!ws) { ws = wsNewState(); wsHistory = []; wsEnterStep(); }
+    else wsRender();
+    try { sessionStorage.setItem(WS_KEY + "Open", "1"); } catch (e) {}
+  } else {
+    try { sessionStorage.removeItem(WS_KEY + "Open"); } catch (e) {}
+  }
+}
+
+function wsRestart() {
+  ws = wsNewState();
+  wsHistory = [];
+  wsEnterStep();
+}
+
+/* ---------- helpers ---------- */
+function wsBot(text) { ws.msgs.push({ t: text, c: "ws-bot" }); }
+function wsUser(text) { ws.msgs.push({ t: text, c: "ws-user" }); }
+
+function wsCartText() {
+  return ws.cart.map(function (it, i) {
+    return (i + 1) + ". " + it.item + " × " + it.qty;
+  }).join("\n");
+}
+
+function wsSnapshot() {
+  wsHistory.push(JSON.parse(JSON.stringify(ws)));
+  if (wsHistory.length > 40) wsHistory.shift();
+}
+
+function wsGo(step) {
+  ws.step = step;
+  wsEnterStep();
+}
+
+/* Each step: what the bot says and what controls are shown */
+var WS_STEPS = {
+  category: {
+    say: function () {
+      return ws.cart.length ? "What would you like to add?" :
+        "Hi! 👋 What would you like to order today?";
+    },
+    options: function () {
+      var o = ["Sweets 🍩", "Food 🍽️"];
+      if (!ws.cart.length) o.push("Book a table 📅");
+      else o.push("Back to my order 🛒");
+      return o;
+    }
+  },
+  item: {
+    say: function () { return "Choose your " + ws.pending.category.toLowerCase() + ":"; },
+    options: function () { return WS_MENU[ws.pending.category].concat([WS_OTHER]); }
+  },
+  custom: {
+    say: function () { return "Please type what you'd like:"; },
+    input: { type: "text", placeholder: "e.g. Rasmalai, 1 lb", min: 2 }
+  },
+  qty: {
+    say: function () { return "How many " + ws.pending.item + "?"; },
+    options: function () { return ["1","2","3","4","5","6","7","8","9","10+"]; }
+  },
+  qtyCustom: {
+    say: function () { return "Please type the quantity (10 or more):"; },
+    input: { type: "number", placeholder: "e.g. 25", qty: true }
+  },
+  cart: {
+    say: function () { return "🛒 Your order so far:\n" + wsCartText(); },
+    options: function () {
+      return ["➕ Add another item", "✅ Checkout", "🗑️ Remove an item"];
+    }
+  },
+  remove: {
+    say: function () { return "Which item should I remove?"; },
+    options: function () {
+      return ws.cart.map(function (it) { return "❌ " + it.item + " × " + it.qty; }).concat(["Keep everything"]);
+    }
+  },
+  method: {
+    say: function () { return "Pickup or delivery?"; },
+    options: function () { return ["🏪 Pickup", "🚗 Delivery"]; }
+  },
+  name: {
+    say: function () { return "What's your name?"; },
+    input: { type: "text", placeholder: "Your name", min: 2, autocomplete: "name" }
+  },
+  phone: {
+    say: function () { return "Your phone number, so we can confirm the order:"; },
+    input: { type: "tel", placeholder: "e.g. (718) 421-4100", phone: true, autocomplete: "tel" }
+  },
+  address: {
+    say: function () { return "Your delivery address:"; },
+    input: { type: "text", placeholder: "Start typing your address…", min: 6, address: true, autocomplete: "street-address" }
+  },
+  note: {
+    say: function () { return "Any special request? (optional)"; },
+    input: { type: "text", placeholder: "e.g. less spicy, call on arrival", skip: true }
+  },
+  confirm: {
+    say: function () {
+      var o = ws.order;
+      return "Please check your order:\n" + wsCartText() +
+        "\n\n" + (o.method === "Delivery" ? "🚗 Delivery to: " + o.address : "🏪 Pickup") +
+        "\n👤 " + o.name + " · 📞 " + o.phone +
+        (o.note ? "\n📝 " + o.note : "");
+    },
+    options: function () { return ["📲 Send on WhatsApp", "✏️ Change something"]; }
+  },
+  done: {
+    say: function () {
+      return "Thank you! 🎉 WhatsApp has opened with your order — just press Send there. " +
+        "We'll confirm it shortly.";
+    },
+    options: function () { return ["🆕 Start a new order", "📲 Open WhatsApp again"]; }
+  }
 };
 
-/* =========================
-   TOGGLE CHAT
-========================= */
-function wsToggleChat() {
-  let widget = document.getElementById("wsChatWidget");
+function wsEnterStep() {
+  wsBot(WS_STEPS[ws.step].say());
+  wsRender();
+}
 
-  if (widget.style.display === "block") {
-    widget.style.display = "none";
+/* ---------- render ---------- */
+function wsRender() {
+  var box = document.getElementById("wsChatBox");
+  if (!box) return;
+  box.innerHTML = "";
+  ws.msgs.forEach(function (m) {
+    var d = document.createElement("div");
+    d.className = "ws-msg " + m.c;
+    d.innerText = m.t;
+    box.appendChild(d);
+  });
+  box.scrollTop = box.scrollHeight;
+
+  var step = WS_STEPS[ws.step];
+  var opts = document.getElementById("wsOptions");
+  var form = document.getElementById("wsInputBox");
+  var input = document.getElementById("wsInput");
+  opts.innerHTML = "";
+  document.getElementById("wsInputError").innerText = "";
+  document.getElementById("wsSuggestBox").innerHTML = "";
+
+  if (step.options) {
+    opts.style.display = "flex";
+    form.style.display = "none";
+    var list = step.options();
+    opts.classList.toggle("ws-options-long", list.length > 6);
+    list.forEach(function (text) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "ws-btn";
+      b.innerText = text;
+      b.onclick = function () { wsChoose(text); };
+      opts.appendChild(b);
+    });
   } else {
-    widget.style.display = "block";
-
-    if (!wsStarted) {
-      wsStartChat();
-      wsStarted = true;
-    }
+    opts.style.display = "none";
+    form.style.display = "block";
+    var cfg = step.input;
+    input.type = cfg.type;
+    input.placeholder = cfg.placeholder || "";
+    input.setAttribute("autocomplete", cfg.autocomplete || "off");
+    if (cfg.type === "number") { input.min = 10; input.max = 500; input.step = 1; input.inputMode = "numeric"; }
+    else { input.removeAttribute("min"); input.removeAttribute("max"); input.removeAttribute("step"); input.inputMode = cfg.type === "tel" ? "tel" : "text"; }
+    var prefill = { name: ws.order.name, phone: ws.order.phone, address: ws.order.address, note: ws.order.note };
+    input.value = prefill[ws.step] || "";
+    document.getElementById("wsInputSkip").style.display = cfg.skip ? "block" : "none";
+    setTimeout(function () { input.focus(); }, 50);
   }
+
+  document.getElementById("wsBackBtn").style.visibility = wsHistory.length ? "visible" : "hidden";
+  wsSave();
 }
 
-/* =========================
-   MESSAGE
-========================= */
-function wsAddMsg(text, type) {
-  let div = document.createElement("div");
-  div.className = "ws-msg " + type;
-  div.innerText = text;
-  document.getElementById("wsChatBox").appendChild(div);
-}
+/* ---------- button choices ---------- */
+function wsChoose(text) {
+  var s = ws.step;
 
-/* =========================
-   OPTIONS
-========================= */
-function wsShowOptions(list) {
-  let options = document.getElementById("wsOptions");
-  options.innerHTML = "";
-  options.style.display = "flex";
-
-  list.forEach(text => {
-    let btn = document.createElement("button");
-    btn.className = "ws-btn";
-    btn.innerText = text;
-    btn.onclick = () => wsHandleInput(text);
-    options.appendChild(btn);
-  });
-}
-
-/* =========================
-   START CHAT (RESET SAFE)
-========================= */
-function wsStartChat() {
-  wsStep = 0;
-  wsIsCustom = false;
-
-  wsOrder = {
-    category: "",
-    item: "",
-    quantity: "",
-    address: ""
-  };
-
-  document.getElementById("wsChatBox").innerHTML = "";
-  document.getElementById("wsOptions").style.display = "flex";
-  document.getElementById("wsCustomInputBox").style.display = "none";
-  document.getElementById("wsAddressBox").style.display = "none";
-
-  wsAddMsg("What would you like to order?", "ws-bot");
-
-  wsShowOptions(["Sweets 🍩", "Food 🍽️"]);
-}
-
-/* =========================
-   HANDLE INPUT
-========================= */
-function wsHandleInput(input) {
-
-  wsAddMsg(input, "ws-user");
-
-  /* STEP 0 CATEGORY */
-  if (wsStep === 0) {
-
-    if (input.includes("Sweets")) {
-      wsOrder.category = "Sweets";
-      wsStep = 1;
-
-      wsAddMsg("Choose your sweets:", "ws-bot");
-
-      wsShowOptions([
-        "Gulab Jamun","Barfi","Ras Gula","Jalebi","Kheer","Gajar Halwa",
-        "Moti Chor Lado","Kalakand","Mixed Sweets","Soan Papdi",
-        "Cham Cham","Besan Ladoo","Milk Cake","Coconut Barfi",
-        "Imarti","Others"
-      ]);
-
-    } else if (input.includes("Food")) {
-      wsOrder.category = "Food";
-      wsStep = 1;
-
-      wsAddMsg("Choose your food:", "ws-bot");
-
-      wsShowOptions([
-        "Chicken Karai","Goat Karai","Beef Karai",
-        "Chicken Tandoori Leg","Chicken Chapli Kabab",
-        "Shami Kabab","Lamb Chops 3pc","Chicken Kabab",
-        "Chicken Biryani","Beef Biryani","Mutton Biryani",
-        "Chicken Fried Rice","Beef Burger","Chicken Burger",
-        "Naan","Roti","Paratha","Fish Fry","Haleem","Other Food"
-      ]);
-    }
-
+  // Steps where the choice opens a link only, without moving the chat on
+  if (s === "category" && text.indexOf("Book a table") === 0) {
+    window.location.href = "booking.html";
     return;
   }
+  if (s === "done" && text.indexOf("Open WhatsApp") > -1) { wsOpenWhatsApp(); return; }
+  if (s === "done") { wsRestart(); return; }
 
-  /* STEP 1 ITEM */
-  if (wsStep === 1) {
+  wsSnapshot();
+  wsUser(text);
 
-    if (input === "Other Food" || input === "Others") {
-      wsIsCustom = true;
-      wsStep = 1;
-
-      document.getElementById("wsOptions").style.display = "none";
-      document.getElementById("wsCustomInputBox").style.display = "block";
-
-      wsAddMsg("Please type what you want:", "ws-bot");
-      return;
+  if (s === "category") {
+    if (text.indexOf("Back to my order") === 0) return wsGo("cart");
+    ws.pending = { category: text.indexOf("Sweets") === 0 ? "Sweets" : "Food" };
+    return wsGo("item");
+  }
+  if (s === "item") {
+    if (text === WS_OTHER) return wsGo("custom");
+    ws.pending.item = text;
+    return wsGo("qty");
+  }
+  if (s === "qty") {
+    if (text === "10+") return wsGo("qtyCustom");
+    return wsAddToCart(text);
+  }
+  if (s === "cart") {
+    if (text.indexOf("Add another") > -1) return wsGo("category");
+    if (text.indexOf("Remove an item") > -1) return wsGo("remove");
+    return wsGo("method");
+  }
+  if (s === "remove") {
+    var idx = ws.cart.map(function (it) { return "❌ " + it.item + " × " + it.qty; }).indexOf(text);
+    if (idx > -1) {
+      var removed = ws.cart.splice(idx, 1)[0];
+      wsBot("Removed " + removed.item + ".");
     }
-
-    wsOrder.item = input;
-    wsStep = 2;
-
-    wsAddMsg("Select quantity:", "ws-bot");
-    wsShowOptions(["1","2","3","4","5","6","7","8","9","10+"]);
-    return;
+    return wsGo(ws.cart.length ? "cart" : "category");
   }
-
-  /* STEP 2 QUANTITY */
-  if (wsStep === 2) {
-    wsOrder.quantity = input;
-    wsStep = 3;
-
-    wsAddMsg("Please enter your delivery address:", "ws-bot");
-
-    document.getElementById("wsOptions").style.display = "none";
-    document.getElementById("wsAddressBox").style.display = "block";
-
-    setTimeout(() => {
-      // Address suggestions come from OpenStreetMap; set up only once
-      if (document.getElementById("wsAddressInput") && !document.getElementById("wsSuggestBox")) {
-        initAddressAutocomplete();
-      }
-    }, 300);
-
-    return;
+  if (s === "method") {
+    ws.order.method = text.indexOf("Delivery") > -1 ? "Delivery" : "Pickup";
+    return wsGo("name");
+  }
+  if (s === "confirm") {
+    if (text.indexOf("Send") > -1) {
+      wsOpenWhatsApp();
+      ws.sent = true;
+      return wsGo("done");
+    }
+    return wsGo("cart");
   }
 }
 
-/* =========================
-   CUSTOM INPUT
-========================= */
-function wsSubmitCustom() {
-
-  let val = document.getElementById("wsCustomInput").value.trim();
-
-  if (!val) return alert("Please enter item");
-
-  wsOrder.item = val;
-  wsIsCustom = false;
-  wsStep = 2;
-
-  wsAddMsg(val, "ws-user");
-
-  document.getElementById("wsCustomInputBox").style.display = "none";
-
-  wsAddMsg("Select quantity:", "ws-bot");
-
-  wsShowOptions(["1","2","3","4","5","6","7","8","9","10+"]);
+function wsAddToCart(qty) {
+  var p = ws.pending;
+  var same = ws.cart.filter(function (it) { return it.item === p.item; })[0];
+  if (same) same.qty = String(Number(same.qty) + Number(qty));
+  else ws.cart.push({ category: p.category, item: p.item, qty: String(qty) });
+  ws.pending = {};
+  wsBot("Added ✓");
+  wsGo("cart");
 }
 
-/* =========================
-   ADDRESS INPUT
-========================= */
-function wsSubmitAddress() {
+/* ---------- typed answers ---------- */
+function wsSubmitInput(skipped) {
+  var cfg = WS_STEPS[ws.step].input;
+  var input = document.getElementById("wsInput");
+  var err = document.getElementById("wsInputError");
+  var val = skipped ? "" : input.value.trim().replace(/\s+/g, " ");
 
-  let addr = document.getElementById("wsAddressInput").value.trim();
+  if (!skipped) {
+    if (!val) { err.innerText = "Please type an answer" + (cfg.skip ? " or press Skip." : "."); return; }
+    if (cfg.min && val.length < cfg.min) { err.innerText = "That looks too short."; return; }
+    if (val.length > 200) { err.innerText = "Please keep it under 200 characters."; return; }
+    if (cfg.qty) {
+      var n = Number(val);
+      if (!Number.isInteger(n) || n < 10 || n > 500) { err.innerText = "Please enter a number from 10 to 500."; return; }
+      val = String(n);
+    }
+    if (cfg.phone) {
+      var digits = val.replace(/\D/g, "");
+      if (digits.length < 10 || digits.length > 15) { err.innerText = "Please enter a valid phone number (at least 10 digits)."; return; }
+    }
+  }
 
-  if (!addr) return alert("Please enter address");
+  wsSnapshot();
+  wsUser(skipped ? "Skip" : val);
+  input.value = "";
 
-  wsOrder.address = addr;
-
-  wsAddMsg(addr, "ws-user");
-
-  document.getElementById("wsAddressBox").style.display = "none";
-
-  wsSendToWhatsApp();
+  switch (ws.step) {
+    case "custom": ws.pending.item = val; return wsGo("qty");
+    case "qtyCustom": return wsAddToCart(val);
+    case "name": ws.order.name = val; return wsGo("phone");
+    case "phone": ws.order.phone = val; return wsGo(ws.order.method === "Delivery" ? "address" : "note");
+    case "address": ws.order.address = val; return wsGo("note");
+    case "note": ws.order.note = val; return wsGo("confirm");
+  }
 }
 
-/* =========================
-   BACK BUTTON (FIXED)
-========================= */
+/* ---------- back ---------- */
 function wsGoBack() {
-
-  if (wsStep === 0) return;
-
-  if (wsStep === 3) {
-    wsStep = 2;
-    document.getElementById("wsAddressBox").style.display = "none";
-
-    wsAddMsg("Select quantity again:", "ws-bot");
-    wsShowOptions(["1","2","3","4","5","6","7","8","9","10+"]);
-    return;
-  }
-
-  wsStep--;
-
-  document.getElementById("wsChatBox").innerHTML = "";
-
-  if (wsStep === 0) {
-    wsStartChat();
-    return;
-  }
-
-  if (wsStep === 1) {
-
-    wsAddMsg("Choose again:", "ws-bot");
-
-    let list = wsOrder.category === "Sweets"
-      ? ["Gulab Jamun","Barfi","Ras Gula","Jalebi","Kheer","Gajar Halwa",
-         "Moti Chor Lado","Kalakand","Mixed Sweets","Soan Papdi",
-         "Cham Cham","Besan Ladoo","Milk Cake","Coconut Barfi","Imarti","Others"]
-      : ["Chicken Karai","Goat Karai","Beef Karai","Chicken Tandoori Leg",
-         "Chicken Chapli Kabab","Shami Kabab","Lamb Chops 3pc",
-         "Chicken Kabab","Chicken Biryani","Beef Biryani","Mutton Biryani",
-         "Chicken Fried Rice","Beef Burger","Chicken Burger","Naan",
-         "Roti","Paratha","Fish Fry","Haleem","Other Food"];
-
-    wsShowOptions(list);
-  }
-
-  if (wsStep === 2) {
-    wsAddMsg("Select quantity again:", "ws-bot");
-    wsShowOptions(["1","2","3","4","5","6","7","8","9","10+"]);
-  }
+  if (!wsHistory.length) return;
+  ws = wsHistory.pop();
+  wsRender();
 }
 
-/* =========================
-   WHATSAPP
-========================= */
-function wsSendToWhatsApp() {
-
-  let message =
-`🍽️ New Order:
-Category: ${wsOrder.category}
-Item: ${wsOrder.item}
-Quantity: ${wsOrder.quantity}
-Address: ${wsOrder.address}
-
-Please confirm order.`;
-
-  let phone = "19174884497";
-
-  let url = "https://wa.me/" + phone + "?text=" + encodeURIComponent(message);
-
-  window.open(url, "_blank");
+/* ---------- WhatsApp ---------- */
+function wsOpenWhatsApp() {
+  var o = ws.order;
+  var lines = ["🍽️ *New Order*", ""];
+  ws.cart.forEach(function (it, i) {
+    lines.push((i + 1) + ". " + it.item + " × " + it.qty + " (" + it.category + ")");
+  });
+  lines.push("");
+  lines.push("Type: " + o.method);
+  if (o.method === "Delivery") lines.push("Address: " + o.address);
+  lines.push("Name: " + o.name);
+  lines.push("Phone: " + o.phone);
+  if (o.note) lines.push("Note: " + o.note);
+  lines.push("", "Please confirm my order.");
+  window.open("https://wa.me/19174884497?text=" + encodeURIComponent(lines.join("\n")), "_blank");
 }
 
-/* =========================
-   GOOGLE AUTOCOMPLETE
-========================= */
-function initAddressAutocomplete() {
-  const input = document.getElementById("wsAddressInput");
-  if (!input) return;
+/* ---------- address suggestions (OpenStreetMap) ---------- */
+function wsInitAddressSuggest() {
+  var input = document.getElementById("wsInput");
+  var box = document.getElementById("wsSuggestBox");
+  var timer = null;
+  var lastQuery = "";
 
-  let box = document.createElement("div");
-  box.id = "wsSuggestBox";
-  box.style.cssText = `
-    position:absolute;
-    background:#fff;
-    width:100%;
-    border:1px solid #ddd;
-    max-height:150px;
-    overflow-y:auto;
-    z-index:99999;
-  `;
-
-  input.parentNode.appendChild(box);
-
-  // Wait until the customer pauses typing (OpenStreetMap allows ~1 lookup per second)
-  let wsSuggestTimer = null;
   input.addEventListener("input", function () {
-    clearTimeout(wsSuggestTimer);
-    wsSuggestTimer = setTimeout(wsLookupAddress, 700);
+    clearTimeout(timer);
+    if (!ws || ws.step !== "address") { box.innerHTML = ""; return; }
+    // Wait until the customer pauses typing (OpenStreetMap allows ~1 lookup per second)
+    timer = setTimeout(lookup, 700);
   });
 
-  async function wsLookupAddress() {
-    let query = input.value.trim();
-
-    if (query.length < 4) {
-      box.innerHTML = "";
-      return;
-    }
-
-    let url = `https://nominatim.openstreetmap.org/search?format=json&countrycodes=us&q=${encodeURIComponent(query)}&limit=5`;
-
+  async function lookup() {
+    var query = input.value.trim();
+    if (query.length < 4 || query === lastQuery) { if (query.length < 4) box.innerHTML = ""; return; }
+    lastQuery = query;
     try {
-      let res = await fetch(url);
-      let data = await res.json();
-
+      var res = await fetch("https://nominatim.openstreetmap.org/search?format=json&countrycodes=us&limit=5&q=" + encodeURIComponent(query));
+      var data = await res.json();
+      if (ws.step !== "address" || input.value.trim() !== query) return;
       box.innerHTML = "";
-
-      data.forEach(place => {
-        let div = document.createElement("div");
-
-        div.innerText = place.display_name;
-        div.style.cssText = `
-          padding:8px;
-          cursor:pointer;
-          font-size:13px;
-          border-bottom:1px solid #eee;
-        `;
-
-        div.onclick = () => {
-          input.value = place.display_name;
-          box.innerHTML = "";
-        };
-
-        box.appendChild(div);
+      data.forEach(function (place) {
+        var d = document.createElement("div");
+        d.className = "ws-suggest";
+        d.innerText = place.display_name;
+        d.onclick = function () { input.value = place.display_name; box.innerHTML = ""; input.focus(); };
+        box.appendChild(d);
       });
-
     } catch (e) {
-      console.log("Address error", e);
+      box.innerHTML = "";
     }
   }
 }
 
-
-
+/* ---------- start on every page ---------- */
+document.addEventListener("DOMContentLoaded", function () {
+  wsBuildWidget();
+  if (wsLoad()) {
+    // Keep the chat open if the visitor had it open on the previous page
+    var wasOpen = false;
+    try { wasOpen = sessionStorage.getItem(WS_KEY + "Open") === "1"; } catch (e) {}
+    if (wasOpen) { document.getElementById("wsChatWidget").style.display = "block"; document.body.classList.add("ws-open"); wsRender(); }
+  }
+});
 
 /* =========================
    BOOKING & CONTACT FORMS → WHATSAPP

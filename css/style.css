@@ -187,6 +187,78 @@
 .ws-chat-widget * {
   box-sizing: border-box;
 }
+/* =========================
+   CHAT v2: header buttons, typed answers, suggestions
+========================= */
+.ws-hbtn {
+  background: transparent;
+  border: none;
+  color: #fff;
+  font-size: 18px;
+  line-height: 1;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.ws-hbtn:hover { background: rgba(255,255,255,0.2); }
+.ws-header .ws-title {
+  flex: 1;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 600;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ws-msg { white-space: pre-line; }
+#wsChatBox { height: 260px; }
+#wsOptions.ws-options-long { max-height: 170px; overflow-y: auto; }
+#wsInputBox {
+  display: none;
+  padding: 10px;
+  border-top: 1px solid #eee;
+  background: #fff;
+}
+.ws-input-wrap { position: relative; }
+#wsInput {
+  width: 100%;
+  padding: 9px;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  outline: none;
+  font-size: 14px;
+}
+#wsInput:focus { border-color: #25D366; }
+#wsSuggestBox {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  background: #fff;
+  max-height: 160px;
+  overflow-y: auto;
+  box-shadow: 0 -4px 12px rgba(0,0,0,0.15);
+  border-radius: 6px;
+  z-index: 2;
+}
+.ws-suggest {
+  padding: 8px;
+  cursor: pointer;
+  font-size: 13px;
+  border-bottom: 1px solid #eee;
+}
+.ws-suggest:hover { background: #f1fff6; }
+.ws-input-row { display: flex; gap: 6px; margin-top: 6px; }
+.ws-input-row .ws-btn { min-width: 0; }
+.ws-btn-light { background: #e9ecef; color: #333; }
+.ws-btn-light:hover { background: #dee2e6; }
+.ws-error { color: #c62828; font-size: 12px; margin-top: 4px; min-height: 0; }
+@media (max-width: 480px) {
+  #wsChatBox { height: 220px; }
+}
+body.ws-open .back-to-top { display: none !important; }
   /* 👈 whatsapp end*/
 
 
