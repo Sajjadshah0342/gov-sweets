@@ -832,3 +832,90 @@ document.addEventListener("keydown", function (e) {
 
   refresh();
 })();
+
+/* =========================
+   CATERING REQUEST (catering.html) → WHATSAPP
+========================= */
+(function () {
+  var form = document.querySelector(".js-catering-form");
+  if (!form) return;
+  var list = form.querySelector(".cat-list");
+  var status = form.querySelector(".js-cat-status");
+  var addrBox = form.querySelector(".cat-address");
+  var addr = form.querySelector("#ctAddress");
+  var suggest = form.querySelector('input[name="suggest"]');
+
+  function picked() {
+    return Array.prototype.slice.call(form.querySelectorAll('input[name="dish"]:checked'));
+  }
+  function grouped() {
+    var g = {}, order = [];
+    picked().forEach(function (c) {
+      var k = c.dataset.group;
+      if (!g[k]) { g[k] = []; order.push(k); }
+      g[k].push(c.value);
+    });
+    return order.map(function (k) { return { group: k, dishes: g[k] }; });
+  }
+  function refresh() {
+    var gs = grouped();
+    list.innerHTML = "";
+    if (suggest.checked) {
+      var s = document.createElement("li");
+      s.textContent = "✨ Please suggest a menu for my guest count";
+      list.appendChild(s);
+    }
+    gs.forEach(function (x) {
+      var li = document.createElement("li");
+      li.innerHTML = "<span></span><span></span>";
+      li.firstChild.textContent = x.group;
+      li.lastChild.textContent = x.dishes.join(", ");
+      li.lastChild.style.textAlign = "right";
+      list.appendChild(li);
+    });
+    if (!gs.length && !suggest.checked) list.innerHTML = '<li class="text-muted">No dishes picked yet.</li>';
+  }
+
+  form.addEventListener("change", function (e) {
+    if (e.target.name === "method") {
+      var del = e.target.value === "Delivery";
+      addrBox.hidden = !del;
+      addr.required = del;
+    }
+    if (e.target.name === "dish" || e.target.name === "suggest") refresh();
+  });
+
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var gs = grouped();
+    if (!gs.length && !suggest.checked) {
+      status.className = "js-cat-status small mt-2 mb-0 text-danger";
+      status.textContent = "Please pick at least one dish, or tick \"Suggest a menu for me\".";
+      form.querySelector(".cat-suggest").scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+    var g = form.querySelector("#ctGuests");
+    var n = parseInt(g.value, 10);
+    g.setCustomValidity(g.value && (isNaN(n) || n < 10) ? "Catering starts at 10 guests. For smaller orders, use Order Online." : "");
+    if (!form.reportValidity()) return;
+    var d = {};
+    new FormData(form).forEach(function (v, k) { if (k !== "dish") d[k] = String(v).trim(); });
+    var lines = ["🍽️ Catering Request", "",
+      "Event: " + d.event, "Guests: " + d.guests, "Date: " + wsFormatDate(d.date), "Serving time: " + d.time,
+      "Pickup or delivery: " + d.method];
+    if (d.method === "Delivery") lines.push("Venue address: " + d.address);
+    lines.push("", "Menu:");
+    if (suggest.checked) lines.push("• Please suggest a menu for my guest count");
+    gs.forEach(function (x) { lines.push("• " + x.group + ": " + x.dishes.join(", ")); });
+    if (d.budget) lines.push("", "Budget per person: " + d.budget);
+    lines.push("", "Name: " + d.name, "Phone: " + d.phone);
+    if (d.notes) lines.push("Notes: " + d.notes);
+    lines.push("", "Please send me a quote.");
+    window.open("https://wa.me/" + WS_PHONE + "?text=" + encodeURIComponent(lines.join("\n")), "_blank");
+    status.className = "js-cat-status small mt-2 mb-0 text-success";
+    status.textContent = "✅ WhatsApp opened — press Send there to finish. Didn't open? Call us at (718) 421-4100.";
+  });
+
+  form.querySelector("#ctGuests").addEventListener("input", function () { this.setCustomValidity(""); });
+  refresh();
+})();
