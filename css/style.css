@@ -485,6 +485,13 @@ body.ws-open .back-to-top { display: none !important; }
     display: none;
 }
 
+/* On phones, leave room for the side lines so long titles wrap instead of widening the page */
+@media (max-width: 575.98px) {
+    .section-title.text-center {
+        max-width: calc(100% - 110px);
+    }
+}
+
 
 /*** Service ***/
 .service-item {
